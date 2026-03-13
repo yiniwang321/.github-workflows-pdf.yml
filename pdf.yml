@@ -1,0 +1,56 @@
+name: Generate PDF from HTML
+
+on:
+  push:
+    branches: [ main ] # 当代码推送到 main 分支时触发
+
+jobs:
+  build_pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+
+      - name: Install Puppeteer
+        run: npm i puppeteer
+
+      - name: Generate PDF script
+        run: |
+          cat << 'EOF' > generate.js
+          const puppeteer = require('puppeteer');
+          const path = require('path');
+
+          (async () => {
+            const browser = await puppeteer.launch({ headless: "new" });
+            const page = await browser.newPage();
+            
+            // 获取本地 HTML 文件的绝对路径
+            const filePath = `file://${path.join(__dirname, 'index.html')}`;
+            
+            // waitUntil: 'networkidle0' 确保 Tailwind CSS 通过 CDN 加载并渲染完毕
+            await page.goto(filePath, { waitUntil: 'networkidle0' });
+            
+            // 生成 PDF：A4、横向、打印背景色、无边距
+            await page.pdf({
+              path: 'qianshu-proposal.pdf',
+              format: 'A4',
+              landscape: true,
+              printBackground: true,
+              margin: { top: 0, right: 0, bottom: 0, left: 0 }
+            });
+            
+            await browser.close();
+          })();
+          EOF
+          node generate.js
+
+      - name: Upload PDF Artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: Proposal-PDF
+          path: qianshu-proposal.pdf
